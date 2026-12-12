@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gold M15 Scanner</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--panel:#131e30;--line:#263750;--muted:#9aabc2;--gold:#f0bd55;--green:#38c98a;--red:#ff7272}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#edf3fb;font:15px system-ui,-apple-system,Segoe UI,sans-serif}
+main{max-width:920px;margin:auto;padding:18px}header{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}
+h1{font-size:23px;margin:0;color:var(--gold)}h2{font-size:17px;margin:0 0 12px}
+.sub,.muted,small{color:var(--muted)}.pill{border:1px solid var(--line);border-radius:99px;padding:6px 10px;font-size:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:15px;min-width:0}
+.big{font-size:27px;font-weight:750;letter-spacing:.2px}.gold{color:var(--gold)}.green{color:var(--green)}.red{color:var(--red)}
+label{display:block;color:var(--muted);font-size:12px;margin:10px 0 5px}
+input,button{font:inherit;border-radius:9px;padding:10px;border:1px solid var(--line);background:#0b1525;color:#edf3fb;width:100%}
+button{background:#dcae4d;color:#1b1b1b;border:0;font-weight:750;cursor:pointer;margin-top:10px}
+button.secondary{background:#263750;color:#edf3fb}button.danger{background:#6d2d38;color:white}
+.row{display:flex;gap:9px}.row>*{flex:1;min-width:0}
+.status{padding:12px;border-radius:10px;background:#0b1525;border:1px solid var(--line);line-height:1.5}
+.signal{font-size:22px;font-weight:800}.bar{height:9px;background:#263750;border-radius:9px;overflow:hidden;margin:9px 0}.bar>i{display:block;height:100%;background:var(--gold);width:0}
+table{width:100%;border-collapse:collapse;font-size:13px}td,th{text-align:left;padding:8px 4px;border-bottom:1px solid var(--line)}th{color:var(--muted)}
+footer{font-size:12px;color:var(--muted);line-height:1.5;margin:18px 2px}
+@media(max-width:480px){main{padding:12px}.big{font-size:23px}}
+</style>
+</head>
+<body><main>
+<header><div><h1>🥇 GOLD M15 SCANNER</h1><div class="sub">XAUUSD • M15 • analysis only — manual orders in MT5</div></div><span class="pill" id="connection">Not connected</span></header>
+
+<div class="grid">
+<section class="card"><div class="muted">External spot price</div><div class="big gold" id="spot">—</div><small id="spotTime">Waiting for data</small></section>
+<section class="card"><div class="muted">Latest closed M15 candle</div><div class="big" id="candleTime">—</div><small id="freshness">No candle data</small></section>
+<section class="card"><div class="muted">Scanner status</div><div class="signal" id="signal">WAIT</div><div class="muted" id="reason">Connect to load market data.</div></section>
+</div>
+
+<div class="grid">
+<section class="card"><h2>Trade levels (indicative)</h2>
+<div class="row"><div><label>Entry reference</label><div class="big" id="entry">—</div></div><div><label>Stop loss</label><div class="big red" id="sl">—</div></div></div>
+<div class="row"><div><label>Target (+/- 100 scanner pips)</label><div class="big green" id="tp">—</div></div><div><label>Stop distance</label><div class="big" id="stopDist">—</div></div></div>
+<div class="muted" id="setupNote">A signal is only a setup candidate, not a prediction.</div>
+</section>
+<section class="card"><h2>Risk calculator</h2>
+<label>Account balance (USD)</label><input id="balance" type="number" min="1" step="0.01" value="30">
+<label>Risk per trade (%)</label><input id="riskPct" type="number" min="0.1" max="2" step="0.1" value="2">
+<label>Estimated volume (lots)</label><div class="big gold" id="lots">—</div>
+<div class="muted" id="riskText">Uses an estimated contract-value assumption. Verify FBS XAUUSD specifications.</div>
+</section>
+</div>
+
+<div class="grid">
+<section class="card"><h2>Compounding tracker</h2>
+<div class="row"><div><div class="muted">Current balance</div><div class="big gold" id="trackerBalance">$30.00</div></div><div><div class="muted">Risk budget (2%)</div><div class="big" id="riskBudget">$0.60</div></div></div>
+<div class="muted" id="milestoneText">Next milestone: $100</div><div class="bar"><i id="progress"></i></div>
+<label>Update balance manually (USD)</label><input id="balanceUpdate" type="number" min="0" step="0.01" placeholder="Enter current demo balance">
+<button id="saveBalance">Save balance</button>
+<small>Milestones: $100 → $200 → $400 → $500 → $1,000. This is a tracker, not a return forecast.</small>
+</section>
+<section class="card"><h2>Demo trade journal</h2>
+<div class="row"><div><label>Result (USD)</label><input id="demoResult" type="number" step="0.01" placeholder="e.g. 1.50 or -0.60"></div><div><label>Note (optional)</label><input id="demoNote" placeholder="Setup / lesson"></div></div>
+<button id="recordTrade">Record demo result</button><button class="secondary" id="resetJournal">Reset demo tracker</button>
+<div id="journalWrap" style="overflow:auto;margin-top:10px"><table><thead><tr><th>Date</th><th>Result</th><th>Balance</th><th>Note</th></tr></thead><tbody id="journal"><tr><td colspan="4">No demo trades recorded.</td></tr></tbody></table></div>
+</section>
+</div>
+<div class="grid">
+<section class="card"><h2>Scanner settings</h2>
+<div class="row"><div><label>Timeframe</label><div class="big">M15</div></div><div><label>Scanner pip size</label><div class="big">0.10</div></div><div><label>Target</label><div class="big">100 pips = $10</div></div></div>
+<div class="muted">EMA 50/200 trend • RSI 14 • ATR 14 • recent structure • candle confirmation. Signal checks run on closed candles only.</div>
+<button id="refresh">Refresh market data</button>
+</section>
+<section class="card"><h2>Discipline checklist</h2>
+<div class="muted">☐ Confirm the quote against your FBS MT5 chart.<br>☐ Check spread and the actual contract specification.<br>☐ Wait for a closed M15 candle and a fresh signal.<br>☐ Confirm the calculated loss fits your risk limit.<br>☐ Stop after two trades or your daily loss limit.</div>
+</section>
+</div>
+<footer><b>Important:</b> This is an experimental analysis tool, not an automated trading system. It does not connect to your FBS account, read MT5 positions, or place orders. The external XAUUSD feed may differ from FBS quotes and can be delayed. A 100-pip scanner target means a $10.00 gold-price move by this app's convention. Lot sizing assumes approximately $100 P/L per $1.00 move at 1.00 lot (about $1 per $1 move at 0.01 lot), inferred from your example—not a verified FBS contract guarantee. If 0.01 lot exceeds the risk budget, the app warns you; do not force the trade. Test on demo first.</footer>
+</main>
+<script>
+const API_SPOT='https://xaus.com/api/v1/spot?compact=1';
+const API_CHART='https://xaus.com/api/v1/chart?symbol=xau&range=1mo&interval=15m';
+const $=id=>document.getElementById(id);
+let candles=[], spot=null, tracker=JSON.parse(localStorage.getItem('goldTracker')||'{"balance":30,"journal":[]}');
+const money=n=>Number.isFinite(n)?'$'+n.toFixed(2):'—';
+function save(){localStorage.setItem('goldTracker',JSON.stringify(tracker));}
+function fmtTime(t){let d=new Date(t);return isNaN(d)?'Unknown':d.toLocaleString();}
+function findArray(obj,depth=0){
+ if(depth>5||!obj)return null;
+ if(Array.isArray(obj)){if(obj.length&&obj[0]&&typeof obj[0]==='object')return obj;return null;}
+ if(typeof obj==='object'){for(const v of Object.values(obj)){const a=findArray(v,depth+1);if(a)return a;}}
+ return null;
+}
+function normalize(rows){
+ return rows.map(x=>{
+  const get=(...keys)=>{for(const k of keys)if(x[k]!=null)return Number(x[k]);return NaN};
+  let t=x.time??x.timestamp??x.date??x.t;
+  if(typeof t==='string'&&!/^\d+$/.test(t))t=Date.parse(t);
+  else t=Number(t); if(t<1e12)t*=1000;
+  return {time:t,open:get('open','o'),high:get('high','h'),low:get('low','l'),close:get('close','c')};
+ }).filter(c=>Number.isFinite(c.time)&&Number.isFinite(c.open)&&Number.isFinite(c.high)&&Number.isFinite(c.low)&&Number.isFinite(c.close)).sort((a,b)=>a.time-b.time);
+}
+function ema(values,p){let k=2/(p+1),out=Array(values.length).fill(NaN),v=values[0];out[0]=v;for(let i=1;i<values.length;i++){v=values[i]*k+v*(1-k);out[i]=v;}return out;}
+function rsi(vals,p=14){let g=0,l=0;for(let i=1;i<=p;i++){let d=vals[i]-vals[i-1];if(d>0)g+=d;else l-=d;}g/=p;l/=p;let out=Array(vals.length).fill(NaN);out[p]=100-100/(1+g/(l||1e-9));for(let i=p+1;i<vals.length;i++){let d=vals[i]-vals[i-1];g=(g*(p-1)+Math.max(d,0))/p;l=(l*(p-1)+Math.max(-d,0))/p;out[i]=100-100/(1+g/(l||1e-9));}return out;}
+function atr(cs,p=14){let tr=cs.map((c,i)=>i?Math.max(c.high-c.low,Math.abs(c.high-cs[i-1].close),Math.abs(c.low-cs[i-1].close)):c.high-c.low);let a=tr.slice(1,p+1).reduce((s,v)=>s+v,0)/p;let out=Array(cs.length).fill(NaN);out[p]=a;for(let i=p+1;i<cs.length;i++){a=(a*(p-1)+tr[i])/p;out[i]=a;}return out;}
+function scan(){
+ const c=candles, n=c.length,cl=c.map(x=>x.close);if(n<210){$('signal').textContent='WAIT';$('reason').textContent=`Need at least 210 candles; received ${n}.`;return;}
+ const e50=ema(cl,50),e200=ema(cl,200),rr=rsi(cl),aa=atr(c),i=n-1,prev=c[i-1],cur=c[i];
+ const age=Date.now()-cur.time;$('candleTime').textContent=fmtTime(cur.time);$('freshness').textContent=`${Math.max(0,Math.round(age/60000))} minutes since candle close`;
+ if(age>30*60000){$('signal').textContent='STALE DATA';$('signal').className='signal red';$('reason').textContent='Latest candle is older than 30 minutes. No signal allowed.';return;}
+ const bull=e50[i]>e200[i],bear=e50[i]<e200[i],bullC=cur.close>cur.open&&cur.close>prev.high,bearC=cur.close<cur.open&&cur.close<prev.low;
+ let side=(bull&&rr[i]>=50&&rr[i]<=70&&bullC)?'BUY':(bear&&rr[i]<=50&&rr[i]>=30&&bearC)?'SELL':'WAIT';
+ $('signal').textContent=side;$('signal').className='signal '+(side==='BUY'?'green':side==='SELL'?'red':'');
+ $('reason').textContent=side==='WAIT'?`No confirmed setup. EMA50 ${bull?'above':'below'} EMA200; RSI ${rr[i].toFixed(1)}.`:`Trend + RSI + candle confirmation. RSI ${rr[i].toFixed(1)}.`;
+ let entry=cur.close,stop=aa[i]*1.5,sl=side==='BUY'?entry-stop:entry+stop,tp=side==='BUY'?entry+10:entry-10;
+ $('entry').textContent=entry.toFixed(2);$('sl').textContent=side==='WAIT'?'—':sl.toFixed(2);$('tp').textContent=side==='WAIT'?'—':tp.toFixed(2);$('stopDist').textContent=side==='WAIT'?'—':'$'+stop.toFixed(2);
+ $('setupNote').textContent=side==='WAIT'?'Wait for a confirmed closed-candle setup.':`Indicative levels only. Target distance is $10.00; verify spread and broker quote.`;
+ updateRisk(stop);
+}
+function updateRisk(stopOverride){
+ let bal=Number($('balance').value)||30,pct=Math.min(2,Math.max(.1,Number($('riskPct').value)||2)),stop=stopOverride;
+ if(!Number.isFinite(stop)){let a=atr(candles);stop=a.length?a[a.length-1]*1.5:NaN;}
+ let budget=bal*pct/100,raw=budget/(stop*100);let lots=Math.floor(raw*100)/100;
+ $('lots').textContent=Number.isFinite(lots)?lots.toFixed(2):'—';
+ $('riskText').textContent=Number.isFinite(stop)?`Risk budget ${money(budget)} • estimated risk at 0.01 lot: ${money(stop)}. ${lots<.01?'Minimum 0.01 lot exceeds risk budget — skip this setup.':'Estimated size rounded down; confirm broker contract value.'}`:'Waiting for ATR data.';
+}
+function renderTracker(){
+ $('trackerBalance').textContent=money(tracker.balance);$('riskBudget').textContent=money(tracker.balance*.02);
+ $('balance').value=tracker.balance.toFixed(2);
+ const ms=[100,200,400,500,1000],next=ms.find(x=>tracker.balance<x)||'All listed milestones reached';
+ $('milestoneText').textContent=typeof next==='number'?`Next milestone: ${money(next)}`:next;
+ const prev=ms.filter(x=>x<=tracker.balance).pop()||0,goal=typeof next==='number'?next:1000;
+ $('progress').style.width=Math.min(100,Math.max(0,(tracker.balance-prev)/(goal-prev||1)*100))+'%';
+ $('journal').innerHTML=tracker.journal.length?tracker.journal.slice().reverse().map(x=>`<tr><td>${new Date(x.date).toLocaleDateString()}</td><td class="${x.result>=0?'green':'red'}">${money(x.result)}</td><td>${money(x.balance)}</td><td>${String(x.note||'').replace(/[&<>"]/g,s=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[s]))}</td></tr>`).join(''):'<tr><td colspan="4">No demo trades recorded.</td></tr>';
+}
+async function fetchJson(url){const r=await fetch(url,{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);return r.json();}
+async function refresh(){
+ $('connection').textContent='Connecting…';
+ try{
+  const [s,ch]=await Promise.all([fetchJson(API_SPOT),fetchJson(API_CHART)]);
+  const val=(o)=>{if(typeof o==='number')return o;if(typeof o==='string')return Number(o);if(o&&typeof o==='object'){for(const k of ['price','spot','last','value','xau'])if(o[k]!=null)return val(o[k]);for(const v of Object.values(o)){let n=val(v);if(Number.isFinite(n)&&n>100)return n;}}return NaN;};
+  spot=val(s);if(Number.isFinite(spot)){$('spot').textContent=spot.toFixed(2);$('spotTime').textContent='External indicative feed • '+new Date().toLocaleTimeString();}
+  const rows=findArray(ch);candles=rows?normalize(rows):[];
+  if(!candles.length)throw Error('Could not identify candle data in provider response.');
+  $('connection').textContent='Feed connected';$('connection').className='pill green';
+  scan();if(!Number.isFinite(spot))$('spot').textContent=candles.at(-1).close.toFixed(2);
+ }catch(e){$('connection').textContent='Feed error';$('connection').className='pill red';$('reason').textContent='Data feed error: '+e.message+' — check internet or try again. No signal should be used.';}
+}
+$('refresh').onclick=refresh;
+$('balance').oninput=()=>updateRisk();
+$('riskPct').oninput=()=>updateRisk();
+$('saveBalance').onclick=()=>{let n=Number($('balanceUpdate').value);if(!Number.isFinite(n)||n<0){alert('Enter a valid balance.');return;}tracker.balance=n;save();renderTracker();$('balanceUpdate').value='';};
+$('recordTrade').onclick=()=>{let r=Number($('demoResult').value);if(!Number.isFinite(r)||$('demoResult').value===''){alert('Enter the demo result in USD.');return;}tracker.balance=Math.max(0,tracker.balance+r);tracker.journal.push({date:Date.now(),result:r,balance:tracker.balance,note:$('demoNote').value});save();renderTracker();$('demoResult').value='';$('demoNote').value='';};
+$('resetJournal').onclick=()=>{if(confirm('Reset the demo balance to $30 and clear the journal?')){tracker={balance:30,journal:[]};save();renderTracker();}};
+renderTracker();refresh();setInterval(refresh,60000);
+</script></body></html>
