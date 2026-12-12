@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b1220">
+<title>Gold 100-Pip Scanner</title>
+<style>
+:root{color-scheme:dark;--bg:#080e19;--panel:#111b2b;--line:#24334a;--muted:#9aabc1;--text:#eef4ff;--gold:#e9b949;--green:#32c98a;--red:#ff6878;--blue:#72a8ff}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(160deg,#101d31,#080e19 48%);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--text)}
+main{max-width:760px;margin:auto;padding:18px 14px 36px}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px}
+h1{font-size:23px;line-height:1.1;margin:0}.sub{color:var(--muted);font-size:12px;margin-top:5px}
+.pill{border:1px solid var(--line);border-radius:999px;padding:6px 10px;color:var(--muted);font-size:11px;white-space:nowrap}
+.card{background:rgba(17,27,43,.94);border:1px solid var(--line);border-radius:17px;padding:15px;margin:12px 0;box-shadow:0 8px 28px #0002}
+.price-row{display:flex;align-items:end;justify-content:space-between;gap:12px}.price{font-size:34px;font-weight:750;letter-spacing:-1px}.change{font-size:12px;color:var(--muted)}
+.status{font-size:13px;font-weight:700;padding:8px 11px;border-radius:10px;background:#24334a;color:var(--muted);display:inline-block}
+.status.buy{background:#123b31;color:#6df0b8}.status.sell{background:#451f2a;color:#ff9eaa}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.metric{background:#0c1523;border:1px solid #1f2d41;border-radius:12px;padding:10px}.metric small{display:block;color:var(--muted);font-size:11px}.metric b{font-size:17px;display:block;margin-top:3px;overflow-wrap:anywhere}
+button{border:0;border-radius:12px;background:var(--gold);color:#1b1609;font-weight:750;padding:12px 16px;font-size:14px;cursor:pointer}
+button.secondary{background:#223149;color:var(--text);border:1px solid #344763}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.muted{color:var(--muted)}.tiny{font-size:11px;color:var(--muted)}
+label{font-size:12px;color:var(--muted);display:block;margin-bottom:5px}input,select{width:100%;padding:11px;border-radius:10px;border:1px solid #344763;background:#0b1422;color:var(--text);font:inherit}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.bar{height:7px;background:#26364d;border-radius:9px;overflow:hidden;margin-top:8px}.bar span{display:block;height:100%;background:var(--blue);width:0}
+ul{padding-left:19px;margin:8px 0}.notice{border-left:3px solid var(--gold);padding:9px 11px;background:#241f14;border-radius:7px;color:#e9d7a8;font-size:12px}
+a{color:#9dc0ff}footer{font-size:11px;color:var(--muted);text-align:center;margin-top:20px}
+@media(min-width:600px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}.price{font-size:42px}}
+</style></head>
+<body><main>
+<div class="top"><div><h1>🥇 GOLD 100-PIP SCANNER</h1><div class="sub">XAUUSD · M15 · Closed-candle analysis</div></div><span class="pill" id="feedState">Connecting…</span></div>
+<section class="card">
+ <div class="price-row"><div><div class="tiny">LATEST MID PRICE · THIRD-PARTY FEED</div><div class="price" id="price">—</div><div class="change" id="priceTime">Waiting for quote…</div></div><div id="signal" class="status">SCANNING</div></div>
+ <div class="bar"><span id="strength"></span></div><div class="tiny" id="strengthText" style="margin-top:6px">Waiting for enough M15 candles.</div>
+</section>
+<section class="card"><div class="tiny" style="margin-bottom:10px">SETUP DETAILS</div>
+ <div class="grid">
+  <div class="metric"><small>Entry reference</small><b id="entry">—</b></div>
+  <div class="metric"><small>Stop loss (1.5 × ATR)</small><b id="sl">—</b></div>
+  <div class="metric"><small>100-pip target</small><b id="tp">—</b></div>
+  <div class="metric"><small>Risk budget</small><b id="riskCash">—</b></div>
+ </div>
+ <p class="tiny" id="reason" style="margin-bottom:0">No confirmed setup yet. The scanner waits for a completed candle.</p>
+</section>
+<section class="card"><div class="tiny" style="margin-bottom:10px">MARKET CHECKS</div>
+ <div class="grid">
+  <div class="metric"><small>EMA 50</small><b id="ema50">—</b></div><div class="metric"><small>EMA 200</small><b id="ema200">—</b></div>
+  <div class="metric"><small>RSI 14</small><b id="rsi">—</b></div><div class="metric"><small>ATR 14</small><b id="atr">—</b></div>
+ </div>
+</section>
+<section class="card">
+ <div style="font-weight:700;margin-bottom:10px">Your risk settings</div>
+ <div class="fields">
+  <div><label for="balance">Account balance (USD)</label><input id="balance" type="number" min="1" step="1" value="30"></div>
+  <div><label for="risk">Risk per trade (%)</label><input id="risk" type="number" min=".1" max="2" step=".1" value="2"></div>
+  <div><label for="pip">Pip size</label><input id="pip" type="number" min=".001" step=".001" value=".01"></div>
+  <div><label for="target">Target (pips)</label><input id="target" type="number" min="10" step="10" value="100"></div>
+ </div>
+ <div class="actions"><button id="refresh">Refresh analysis</button><button class="secondary" id="copy">Copy setup</button></div>
+ <p class="tiny" id="riskExplain">At 2% risk, a $30 balance has a maximum planned loss of $0.60.</p>
+</section>
+<section class="card">
+ <div style="font-weight:700">How to use the signal</div>
+ <ul class="tiny">
+  <li>BUY/SELL appears only when the trend, pullback, RSI and candle confirmation agree.</li>
+  <li>It checks whether price has at least the configured target distance before nearby structure.</li>
+  <li>Use the entry/SL/TP as references, then confirm the quote and lot size in your FBS MT5 account.</li>
+  <li>Never enter just because the status says BUY or SELL; check spread, news and your own plan.</li>
+ </ul>
+ <div class="notice">The feed is independent of FBS and may differ from your MT5 quote. The scanner does not place orders. A 100-pip opportunity is not a promise that price will travel that far.</div>
+</section>
+<footer>Market data endpoint: biquote.io · For education and demo testing. Not investment advice.</footer>
+</main>
+<script>
+const API='https://biquote.io/api';
+const $=id=>document.getElementById(id);
+let latestSetup=null, timer=null;
+const fmt=n=>Number.isFinite(n)?n.toFixed(2):'—';
+function ema(values,period){let k=2/(period+1),out=[];let e=values.slice(0,period).reduce((a,b)=>a+b,0)/period;for(let i=0;i<values.length;i++){if(i===period-1)out[i]=e;else if(i>=period){e=values[i]*k+e*(1-k);out[i]=e}else out[i]=null}return out}
+function rsi(values,p=14){let gains=0,losses=0;for(let i=1;i<=p;i++){let d=values[i]-values[i-1];gains+=Math.max(d,0);losses+=Math.max(-d,0)}let avgG=gains/p,avgL=losses/p;for(let i=p+1;i<values.length;i++){let d=values[i]-values[i-1];avgG=(avgG*(p-1)+Math.max(d,0))/p;avgL=(avgL*(p-1)+Math.max(-d,0))/p}return avgL===0?100:100-100/(1+avgG/avgL)}
+function atr(bars,p=14){let tr=[];for(let i=1;i<bars.length;i++){let b=bars[i],prev=bars[i-1];tr.push(Math.max(b.high-b.low,Math.abs(b.high-prev.close),Math.abs(b.low-prev.close)))}return tr.slice(-p).reduce((a,b)=>a+b,0)/Math.min(p,tr.length)}
+function bullishEngulf(a,b){return a.close<a.open&&b.close>b.open&&b.close>=a.open&&b.open<=a.close}
+function bearishEngulf(a,b){return a.close>a.open&&b.close<b.open&&b.close<=a.open&&b.open>=a.close}
+function rejection(b,bull){let body=Math.abs(b.close-b.open),lower=Math.min(b.open,b.close)-b.low,upper=b.high-Math.max(b.open,b.close);return bull?lower>Math.max(body*1.8,(b.high-b.low)*.35)&&b.close>b.open:upper>Math.max(body*1.8,(b.high-b.low)*.35)&&b.close<b.open}
+async function fetchJSON(url){let r=await fetch(url,{cache:'no-store'});if(!r.ok)throw Error('Feed returned '+r.status);return r.json()}
+async function scan(){
+ $('feedState').textContent='Updating…';
+ try{
+  const [raw,tick]=await Promise.all([fetchJSON(API+'/XAUUSD/ohlc?interval=15m&limit=250'),fetchJSON(API+'/XAUUSD?allowStale=false')]);
+  const bars=(raw.bars||[]).filter(b=>!b.isOpen).map(b=>({open:+b.open,high:+b.high,low:+b.low,close:+b.close,time:b.openTime})).filter(b=>[b.open,b.high,b.low,b.close].every(Number.isFinite));
+  if(bars.length<205)throw Error('Not enough closed M15 candles ('+bars.length+').');
+  const closes=bars.map(b=>b.close), e50s=ema(closes,50),e200s=ema(closes,200),e50=e50s.at(-1),e200=e200s.at(-1),rr=rsi(closes),aa=atr(bars);
+  const cur=bars.at(-1),prev=bars.at(-2), pip=+ $('pip').value||.01,targetPips=+$('target').value||100,targetDist=pip*targetPips;
+  const high=Math.max(...bars.slice(-31,-1).map(b=>b.high)),low=Math.min(...bars.slice(-31,-1).map(b=>b.low));
+  const nearSupport=cur.close-low<=aa*.45,nearResistance=high-cur.close<=aa*.45;
+  const bullC=bullishEngulf(prev,cur)||rejection(cur,true),bearC=bearishEngulf(prev,cur)||rejection(cur,false);
+  const bullTrend=e50>e200&&cur.close>e200,bearTrend=e50<e200&&cur.close<e200;
+  const bullRsi=rr>=50&&rr<=68,bearRsi=rr>=32&&rr<=50;
+  const roomBuy=high-cur.close>=targetDist,roomSell=cur.close-low>=targetDist;
+  const buy=bullTrend&&nearSupport&&bullRsi&&bullC&&roomBuy;
+  const sell=bearTrend&&nearResistance&&bearRsi&&bearC&&roomSell;
+  const direction=buy?'BUY':sell?'SELL':'WAIT';
+  const entry=+tick.mid||cur.close,stopDist=1.5*aa,sl=buy?entry-stopDist:sell?entry+stopDist:null,tp=buy?entry+targetDist:sell?entry-targetDist:null;
+  const balance=Math.max(0,+$('balance').value||0),riskPct=Math.min(2,Math.max(0,+$('risk').value||0)),riskCash=balance*riskPct/100;
+  $('price').textContent=fmt(+tick.mid);$('priceTime').textContent='Quote '+new Date(tick.timestamp||Date.now()).toLocaleString()+' · '+(tick.source||'external feed');
+  $('feedState').textContent=tick.stale?'Last quote may be stale':(tick.marketState==='open'?'Feed live':'Market '+(tick.marketState||'unknown'));
+  $('ema50').textContent=fmt(e50);$('ema200').textContent=fmt(e200);$('rsi').textContent=rr.toFixed(1);$('atr').textContent=fmt(aa);
+  $('signal').textContent=direction;$('signal').className='status '+(buy?'buy':sell?'sell':'');
+  const score=[bullTrend||bearTrend,nearSupport||nearResistance,bullRsi||bearRsi,bullC||bearC,roomBuy||roomSell].filter(Boolean).length*20;
+  $('strength').style.width=score+'%';$('strengthText').textContent='Setup checklist: '+score+'% matched (not a probability of winning).';
+  $('entry').textContent=buy||sell?fmt(entry):'—';$('sl').textContent=buy||sell?fmt(sl):'—';$('tp').textContent=buy||sell?fmt(tp):'—';$('riskCash').textContent='$'+riskCash.toFixed(2);
+  $('riskExplain').textContent='At '+riskPct+'% risk, your planned maximum loss is $'+riskCash.toFixed(2)+'. Lot size must be calculated using your FBS contract/tick specifications in MT5.';
+  $('reason').textContent=buy?'Bullish trend + support pullback + RSI + candle confirmation. Target room is available on the feed chart.':sell?'Bearish trend + resistance pullback + RSI + candle confirmation. Target room is available on the feed chart.':'No complete setup on the last closed M15 candle. Wait; do not force a trade.';
+  latestSetup=(buy||sell)?{direction,entry,sl,tp,riskCash,ema50:e50,ema200:e200,rsi:rr,atr:aa,barTime:cur.time}:null;
+ }catch(e){$('feedState').textContent='Feed unavailable';$('reason').textContent=e.message+' Check connection and try again.';$('signal').textContent='NO DATA';$('signal').className='status'}
+}
+$('refresh').addEventListener('click',scan);
+$('copy').addEventListener('click',async()=>{let s=latestSetup;if(!s){alert('No confirmed setup to copy yet.');return}let t=`XAUUSD ${s.direction} | M15\nEntry reference: ${fmt(s.entry)}\nSL: ${fmt(s.sl)}\nTP: ${fmt(s.tp)}\nRisk budget: $${s.riskCash.toFixed(2)}\nConfirm price and lot size in FBS MT5.`;try{await navigator.clipboard.writeText(t);alert('Setup copied.')}catch{alert(t)}});
+['balance','risk','pip','target'].forEach(id=>$(id).addEventListener('change',scan));
+scan();timer=setInterval(scan,60000);
+</script></body></html>
